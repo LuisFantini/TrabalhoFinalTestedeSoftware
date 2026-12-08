@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "vscjava.vscode-java-pack",
+    "vmware.vscode-spring-boot",
+    "CucumberOpen.cucumber-official",
+    "humao.rest-client"
+  ]
+}

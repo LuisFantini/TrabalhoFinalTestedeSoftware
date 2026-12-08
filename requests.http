@@ -1,0 +1,66 @@
+### Variáveis (ajuste a data para uma data futura)
+@base = http://localhost:8080
+@data = 2030-01-15
+
+### RF01 - Consultar serviços
+GET {{base}}/services
+
+### RF05 - Consultar disponibilidade
+GET {{base}}/appointments/availability?serviceId=1&date={{data}}
+
+### RF02 - Realizar agendamento (sucesso -> 201)
+POST {{base}}/appointments
+Content-Type: application/json
+
+{
+  "clientName": "Maria Silva",
+  "clientContact": "(11) 99999-0000",
+  "serviceId": 1,
+  "date": "{{data}}",
+  "time": "10:00"
+}
+
+### RN04 - Horário em conflito (-> 409)
+POST {{base}}/appointments
+Content-Type: application/json
+
+{
+  "clientName": "João Souza",
+  "clientContact": "(11) 98888-0000",
+  "serviceId": 1,
+  "date": "{{data}}",
+  "time": "10:15"
+}
+
+### RN01 - Sem contato (-> 400)
+POST {{base}}/appointments
+Content-Type: application/json
+
+{
+  "clientName": "Sem Contato",
+  "clientContact": "",
+  "serviceId": 1,
+  "date": "{{data}}",
+  "time": "11:00"
+}
+
+### RN03 - Data passada (-> 422)
+POST {{base}}/appointments
+Content-Type: application/json
+
+{
+  "clientName": "Maria Silva",
+  "clientContact": "(11) 99999-0000",
+  "serviceId": 1,
+  "date": "2020-01-01",
+  "time": "10:00"
+}
+
+### RF03 - Listar agendamentos (filtro opcional ?date=)
+GET {{base}}/appointments?date={{data}}
+
+### RF03 - Consultar um agendamento
+GET {{base}}/appointments/1
+
+### RF04 - Cancelar agendamento (-> 200; repetir -> 409 RN05)
+PATCH {{base}}/appointments/1/cancel
