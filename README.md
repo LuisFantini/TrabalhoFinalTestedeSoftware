@@ -77,6 +77,13 @@ Demonstração do defeito de concorrência **sem** a correção (FI-05):
 mvn test -Dtest=ConcurrencyWithoutLockDemoTest -Ddemonstrar.falha.sem.lock=true
 ```
 
+## Observações importantes
+
+- A aplicação usa H2 em arquivo; os dados persistem entre reinicializações. Os testes automatizados usam um banco em memória.
+- A proteção contra agendamentos simultâneos usa uma trava em memória e, portanto, vale para uma única instância da aplicação.
+- Nos testes de desempenho, a API e o Gatling foram executados na mesma máquina; os resultados servem para comparação entre os experimentos, não como garantia de desempenho em produção.
+- Consulte [docs/03-fault-injection.md](docs/03-fault-injection.md) e [docs/04-desempenho.md](docs/04-desempenho.md) para mais detalhes sobre essas limitações.
+
 ### Testes de desempenho
 
 Com a aplicação rodando em outro terminal (`mvn spring-boot:run`):
