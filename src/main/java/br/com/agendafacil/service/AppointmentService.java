@@ -90,24 +90,25 @@ public class AppointmentService {
                         "RN02: o serviço informado (id " + request.serviceId() + ") não está cadastrado."));
 
         // RN03: não permitir datas/horários passados
-        LocalDateTime start = LocalDateTime.of(request.date(), request.time());
-        if (!start.isAfter(LocalDateTime.now(clock))) {
+        LocalDateTime appointmentStart = LocalDateTime.of(request.date(), request.time());
+        if (!appointmentStart.isAfter(LocalDateTime.now(clock))) {
             throw new BusinessRuleException("RN03: não é permitido agendar para uma data ou horário que já passou.");
         }
 
         // RN08: dentro do horário de funcionamento
-        LocalTime end = request.time().plusMinutes(service.getDurationMinutes());
-        if (request.time().isBefore(OPENING) || end.isAfter(CLOSING) || end.isBefore(request.time())) {
+        LocalTime appointmentEnd = request.time().plusMinutes(service.getDurationMinutes());
+        if (request.time().isBefore(OPENING) || appointmentEnd.isAfter(CLOSING)
+                || appointmentEnd.isBefore(request.time())) {
             throw new BusinessRuleException("RN08: o agendamento deve começar e terminar entre "
                     + OPENING + " e " + CLOSING + " (duração do serviço: " + service.getDurationMinutes() + " min).");
         }
 
         // RN04: sem sobreposição com agendamentos ativos, considerando a duração
-        boolean conflict = appointmentRepository.findByDateAndStatus(request.date(), AppointmentStatus.ATIVO).stream()
-                .anyMatch(existing -> existing.overlaps(request.time(), end));
-        if (conflict) {
+        boolean hasConflict = appointmentRepository.findByDateAndStatus(request.date(), AppointmentStatus.ATIVO).stream()
+                .anyMatch(existing -> existing.overlaps(request.time(), appointmentEnd));
+        if (hasConflict) {
             throw new ConflictException("RN04: horário indisponível. Já existe um agendamento ativo entre "
-                    + request.time() + " e " + end + " em " + request.date() + ".");
+                    + request.time() + " e " + appointmentEnd + " em " + request.date() + ".");
         }
 
         // RN07: só confirma (grava) depois de todas as validações
@@ -156,21 +157,26 @@ public class AppointmentService {
             throw new BusinessRuleException("RN03: não é possível consultar disponibilidade para datas passadas.");
         }
 
-        List<Appointment> active = appointmentRepository.findByDateAndStatus(date, AppointmentStatus.ATIVO);
-        List<LocalTime> free = new ArrayList<>();
-        int duration = service.getDurationMinutes();
-        for (LocalTime t = OPENING; !t.plusMinutes(duration).isAfter(CLOSING); t = t.plusMinutes(SLOT_MINUTES)) {
-            LocalTime start = t;
-            LocalTime end = t.plusMinutes(duration);
-            boolean inFuture = LocalDateTime.of(date, start).isAfter(now);
-            boolean occupied = active.stream().anyMatch(a -> a.overlaps(start, end));
-            if (inFuture && !occupied) {
-                free.add(start);
+        List<Appointment> activeAppointments =
+                appointmentRepository.findByDateAndStatus(date, AppointmentStatus.ATIVO);
+        List<LocalTime> availableStartTimes = new ArrayList<>();
+        int durationMinutes = service.getDurationMinutes();
+        for (LocalTime slotStart = OPENING;
+             !slotStart.plusMinutes(durationMinutes).isAfter(CLOSING);
+             slotStart = slotStart.plusMinutes(SLOT_MINUTES)) {
+            LocalTime candidateStart = slotStart;
+            LocalTime candidateEnd = candidateStart.plusMinutes(durationMinutes);
+            boolean startsInFuture = LocalDateTime.of(date, candidateStart).isAfter(now);
+            boolean overlapsExistingAppointment =
+                    activeAppointments.stream().anyMatch(a -> a.overlaps(candidateStart, candidateEnd));
+            if (startsInFuture && !overlapsExistingAppointment) {
+                availableStartTimes.add(candidateStart);
             }
-            if (t.plusMinutes(SLOT_MINUTES).isBefore(t)) {
+            if (slotStart.plusMinutes(SLOT_MINUTES).isBefore(slotStart)) {
                 break; // proteção contra virada de meia-noite
             }
         }
-        return new AvailabilityResponse(service.getId(), service.getName(), duration, date, free);
+        return new AvailabilityResponse(
+                service.getId(), service.getName(), durationMinutes, date, availableStartTimes);
     }
 }
